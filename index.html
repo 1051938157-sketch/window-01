@@ -1,0 +1,3027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WINDOW // 01</title>
+<style>
+  :root {
+    --bg: #05070c;
+    --panel: rgba(11, 15, 25, 0.78);
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.28);
+    --text: #cbd5e1;
+    --muted: #64748b;
+    --cyan: #38f2ff;
+    --cyan-dim: rgba(56, 242, 255, 0.22);
+    --amber: #ffb020;
+    --amber-dim: rgba(255, 176, 32, 0.22);
+    --white: #f8fafc;
+    --mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, Menlo, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Subtle observation-glass atmosphere */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 48%, rgba(30, 41, 59, 0.22), transparent 72%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.012) 0px,
+        rgba(255, 255, 255, 0.012) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    z-index: 20;
+  }
+
+  .viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-rows: 62px 1fr 64px;
+    padding: 12px 16px 14px;
+    gap: 10px;
+  }
+
+  /* Top HUD Bar */
+  .hud-top {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 0 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    backdrop-filter: blur(14px);
+    z-index: 10;
+  }
+
+  .player-hud {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .player-hud.right {
+    flex-direction: row-reverse;
+  }
+
+  .sigil {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .sigil.p0 {
+    color: var(--cyan);
+    background: rgba(56, 242, 255, 0.1);
+    border: 1px solid rgba(56, 242, 255, 0.35);
+    box-shadow: 0 0 14px rgba(56, 242, 255, 0.2);
+  }
+
+  .sigil.p1 {
+    color: var(--amber);
+    background: rgba(255, 176, 32, 0.1);
+    border: 1px solid rgba(255, 176, 32, 0.35);
+    box-shadow: 0 0 14px rgba(255, 176, 32, 0.2);
+  }
+
+  .model-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    flex-shrink: 0;
+  }
+
+  .model-btn:hover {
+    border-color: var(--border-strong);
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .score-num {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    min-width: 30px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .score-num.p0 { color: var(--cyan); text-shadow: 0 0 12px rgba(56, 242, 255, 0.45); }
+  .score-num.p1 { color: var(--amber); text-shadow: 0 0 12px rgba(255, 176, 32, 0.45); }
+
+  .bar-track {
+    position: relative;
+    flex: 1;
+    height: 10px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .player-hud.right .bar-track {
+    flex-direction: row-reverse;
+  }
+
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .bar-fill.p0 {
+    background: linear-gradient(90deg, rgba(14, 165, 233, 0.65), var(--cyan));
+    box-shadow: 0 0 14px rgba(56, 242, 255, 0.6);
+  }
+
+  .bar-fill.p1 {
+    background: linear-gradient(270deg, rgba(234, 88, 12, 0.65), var(--amber));
+    box-shadow: 0 0 14px rgba(255, 176, 32, 0.6);
+  }
+
+  .bar-ticks {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent calc(100% / 32 - 1px),
+      rgba(5, 7, 12, 0.65) calc(100% / 32 - 1px),
+      rgba(5, 7, 12, 0.65) calc(100% / 32)
+    );
+    pointer-events: none;
+  }
+
+  .hud-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 0 8px;
+  }
+
+  .series-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .series-row .w0 { color: var(--cyan); }
+  .series-row .w1 { color: var(--amber); }
+  .series-row .sep { color: var(--muted); font-size: 11px; }
+
+  .meta-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Main Arena Layout */
+  .stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: 224px 1fr 224px;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .stage.compact-telemetry {
+    grid-template-columns: 1fr;
+  }
+
+  .stage.compact-telemetry .telemetry {
+    display: none;
+  }
+
+  .telemetry {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    backdrop-filter: blur(12px);
+    min-height: 0;
+    overflow: hidden;
+    z-index: 5;
+  }
+
+  .tele-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+
+  .depth-dots {
+    display: flex;
+    gap: 4px;
+  }
+
+  .depth-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.2);
+  }
+
+  .depth-dot.on.p0 { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+  .depth-dot.on.p1 { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+
+  .mini-maps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .mini-box {
+    position: relative;
+    background: rgba(5, 8, 15, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 10px;
+    padding: 6px 4px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .mini-tag {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1;
+  }
+
+  .mini-canvas {
+    width: 84px;
+    height: 76px;
+    display: block;
+  }
+
+  .metrics-box {
+    background: rgba(5, 8, 15, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-val {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .spark-canvas {
+    width: 100%;
+    height: 36px;
+    display: block;
+  }
+
+  .tape-box {
+    flex: 1;
+    min-height: 0;
+    background: rgba(5, 8, 15, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .tape-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    padding: 3px 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.02);
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tape-line.latest {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--white);
+  }
+
+  .tape-glyphs {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  /* Center Board Window */
+  .board-frame {
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.55) 0%, rgba(5, 7, 12, 0.92) 78%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.65);
+  }
+
+  /* Subtle corner brackets for observation window aesthetic */
+  .corner {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: rgba(148, 163, 184, 0.34);
+    border-style: solid;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .corner.tl { top: 10px; left: 10px; border-width: 1.5px 0 0 1.5px; border-top-left-radius: 3px; }
+  .corner.tr { top: 10px; right: 10px; border-width: 1.5px 1.5px 0 0; border-top-right-radius: 3px; }
+  .corner.bl { bottom: 10px; left: 10px; border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 3px; }
+  .corner.br { bottom: 10px; right: 10px; border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 3px; }
+
+  .window-tag {
+    position: absolute;
+    top: 12px;
+    left: 30px;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: rgba(148, 163, 184, 0.62);
+    pointer-events: none;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .phase-strip {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  .phase-seg {
+    width: 22px;
+    height: 2.5px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.16);
+    transition: background 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .phase-seg.active {
+    background: rgba(226, 232, 240, 0.78);
+    box-shadow: 0 0 8px rgba(226, 232, 240, 0.45);
+  }
+
+  .rec-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #38f2ff;
+    box-shadow: 0 0 8px #38f2ff;
+    animation: pulseRec 2.2s infinite ease-in-out;
+  }
+
+  .rec-dot.paused {
+    background: #64748b;
+    box-shadow: none;
+    animation: none;
+  }
+
+  @keyframes pulseRec {
+    0%, 100% { opacity: 0.35; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.1); }
+  }
+
+  #boardCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Match End Overlay */
+  .end-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: rgba(5, 7, 12, 0.42);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+    z-index: 8;
+  }
+
+  .end-overlay.show {
+    opacity: 1;
+  }
+
+  .end-sigil {
+    font-size: 52px;
+    line-height: 1;
+  }
+
+  .end-sigil.p0 { color: var(--cyan); text-shadow: 0 0 32px rgba(56, 242, 255, 0.75); }
+  .end-sigil.p1 { color: var(--amber); text-shadow: 0 0 32px rgba(255, 176, 32, 0.75); }
+  .end-sigil.draw { color: var(--white); text-shadow: 0 0 24px rgba(255, 255, 255, 0.5); }
+
+  .end-score {
+    font-size: 20px;
+    letter-spacing: 0.16em;
+    color: var(--white);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .end-progress {
+    width: 130px;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+
+  .end-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: rgba(255, 255, 255, 0.75);
+  }
+
+  .end-btn {
+    margin-top: 10px;
+    padding: 8px 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 242, 255, 0.45);
+    background: rgba(56, 242, 255, 0.14);
+    color: var(--cyan);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    pointer-events: auto;
+    display: none;
+    transition: all 0.16s ease;
+  }
+
+  .end-btn:hover {
+    background: rgba(56, 242, 255, 0.24);
+    box-shadow: 0 0 18px rgba(56, 242, 255, 0.35);
+  }
+
+  .end-overlay.manual .end-progress { display: none; }
+  .end-overlay.manual .end-btn { display: inline-flex; }
+
+  /* Human Turn Prompt Pill */
+  .turn-prompt {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px;
+    background: rgba(8, 13, 24, 0.88);
+    border: 1px solid rgba(56, 242, 255, 0.38);
+    border-radius: 999px;
+    box-shadow: 0 0 22px rgba(56, 242, 255, 0.15);
+    backdrop-filter: blur(10px);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    color: var(--white);
+    z-index: 9;
+    white-space: nowrap;
+  }
+
+  .turn-prompt.show { display: flex; }
+  .turn-prompt.snare {
+    border-color: rgba(255, 176, 32, 0.48);
+    box-shadow: 0 0 22px rgba(255, 176, 32, 0.16);
+  }
+
+  .prompt-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(56, 242, 255, 0.2);
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .turn-prompt.snare .prompt-step {
+    background: rgba(255, 176, 32, 0.22);
+    color: var(--amber);
+  }
+
+  .undo-btn {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .undo-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--white);
+  }
+
+  .ctrl-btn.play-mode {
+    font-family: var(--sans);
+    font-weight: 500;
+    padding: 0 12px;
+    gap: 5px;
+  }
+
+  .model-btn.is-human {
+    background: rgba(56, 242, 255, 0.16);
+    border-color: rgba(56, 242, 255, 0.5);
+    color: var(--cyan);
+  }
+
+  /* Bottom Control Dock */
+  .dock-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  .dock {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+  }
+
+  .ctrl-btn {
+    height: 32px;
+    min-width: 34px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .ctrl-btn:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+
+  .ctrl-btn.active {
+    background: rgba(56, 242, 255, 0.14);
+    border-color: rgba(56, 242, 255, 0.42);
+    color: var(--cyan);
+  }
+
+  .dock-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 4px;
+  }
+
+  @media (max-width: 940px) {
+    .stage {
+      grid-template-columns: 1fr;
+    }
+    .telemetry {
+      display: none;
+    }
+    .viewport {
+      padding: 8px;
+      gap: 8px;
+    }
+    .hud-top {
+      padding: 0 10px;
+      gap: 8px;
+    }
+    .model-btn {
+      padding: 3px 6px;
+      font-size: 10px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="viewport">
+  <!-- Top HUD -->
+  <header class="hud-top">
+    <div class="player-hud left">
+      <div class="sigil p0">◇</div>
+      <button class="model-btn" id="btnModel0">M-04</button>
+      <div class="score-num p0" id="score0">00</div>
+      <div class="bar-track">
+        <div class="bar-fill p0" id="bar0"></div>
+        <div class="bar-ticks"></div>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div class="series-row">
+        <span class="w0" id="wins0">0</span>
+        <span class="sep">:</span>
+        <span class="w1" id="wins1">0</span>
+      </div>
+      <div class="meta-row">
+        <span id="roundLabel">R·01</span>
+        <span>/</span>
+        <span id="turnLabel">T·00</span>
+      </div>
+    </div>
+
+    <div class="player-hud right">
+      <div class="sigil p1">○</div>
+      <button class="model-btn" id="btnModel1">M-02</button>
+      <div class="score-num p1" id="score1">00</div>
+      <div class="bar-track">
+        <div class="bar-fill p1" id="bar1"></div>
+        <div class="bar-ticks"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Observation Stage -->
+  <main class="stage" id="stage">
+    <!-- Left AI Telemetry -->
+    <aside class="telemetry" id="tele0">
+      <div class="tele-head">
+        <span style="color:var(--cyan)" id="teleTitle0">◇ M-04</span>
+        <div class="depth-dots" id="depth0">
+          <span class="depth-dot p0"></span>
+          <span class="depth-dot p0"></span>
+          <span class="depth-dot p0"></span>
+        </div>
+      </div>
+      <div class="mini-maps">
+        <div class="mini-box">
+          <span class="mini-tag">●</span>
+          <canvas class="mini-canvas" id="miniM0" width="168" height="152"></canvas>
+        </div>
+        <div class="mini-box">
+          <span class="mini-tag">⌖</span>
+          <canvas class="mini-canvas" id="miniS0" width="168" height="152"></canvas>
+        </div>
+      </div>
+      <div class="metrics-box">
+        <div class="metric-row"><span>H</span><span class="metric-val" id="ent0">0.00</span></div>
+        <div class="metric-row"><span>σ</span><span class="metric-val" id="conf0">0.00</span></div>
+        <div class="metric-row"><span>△</span><span class="metric-val" id="tri0">0</span></div>
+        <canvas class="spark-canvas" id="spark0" width="380" height="72"></canvas>
+      </div>
+      <div class="tape-box" id="tape0"></div>
+    </aside>
+
+    <!-- Center Observation Window -->
+    <section class="board-frame" id="boardFrame">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+      <div class="window-tag">
+        <span class="rec-dot" id="recDot"></span>
+        <span>WINDOW // 01</span>
+      </div>
+      <div class="turn-prompt" id="turnPrompt">
+        <span class="prompt-step" id="promptStep">1</span>
+        <span id="promptText">选择落子 ●</span>
+        <button class="undo-btn" id="btnUndo" style="display:none">↩ 重选</button>
+      </div>
+      <canvas id="boardCanvas"></canvas>
+      <div class="phase-strip" id="phaseStrip">
+        <span class="phase-seg"></span>
+        <span class="phase-seg"></span>
+        <span class="phase-seg"></span>
+        <span class="phase-seg"></span>
+      </div>
+      <div class="end-overlay" id="endOverlay">
+        <div class="end-sigil" id="endSigil"></div>
+        <div class="end-score" id="endScore"></div>
+        <div class="end-progress"><div class="end-progress-bar" id="endProgressBar"></div></div>
+        <button class="end-btn" id="btnRematch">再来一局</button>
+      </div>
+    </section>
+
+    <!-- Right AI Telemetry -->
+    <aside class="telemetry" id="tele1">
+      <div class="tele-head">
+        <span style="color:var(--amber)" id="teleTitle1">○ M-02</span>
+        <div class="depth-dots" id="depth1">
+          <span class="depth-dot p1"></span>
+          <span class="depth-dot p1"></span>
+          <span class="depth-dot p1"></span>
+        </div>
+      </div>
+      <div class="mini-maps">
+        <div class="mini-box">
+          <span class="mini-tag">●</span>
+          <canvas class="mini-canvas" id="miniM1" width="168" height="152"></canvas>
+        </div>
+        <div class="mini-box">
+          <span class="mini-tag">⌖</span>
+          <canvas class="mini-canvas" id="miniS1" width="168" height="152"></canvas>
+        </div>
+      </div>
+      <div class="metrics-box">
+        <div class="metric-row"><span>H</span><span class="metric-val" id="ent1">0.00</span></div>
+        <div class="metric-row"><span>σ</span><span class="metric-val" id="conf1">0.00</span></div>
+        <div class="metric-row"><span>△</span><span class="metric-val" id="tri1">0</span></div>
+        <canvas class="spark-canvas" id="spark1" width="380" height="72"></canvas>
+      </div>
+      <div class="tape-box" id="tape1"></div>
+    </aside>
+  </main>
+
+  <!-- Bottom Control Dock -->
+  <footer class="dock-wrap">
+    <div class="dock">
+      <button class="ctrl-btn play-mode" id="btnMode" title="切换人机对战 / AI 观战">◇ 对战 AI</button>
+      <div class="dock-sep"></div>
+      <button class="ctrl-btn" id="btnPlayPause" title="Pause / Resume">⏸</button>
+      <button class="ctrl-btn" id="btnStep" title="Step">⏭</button>
+      <div class="dock-sep"></div>
+      <button class="ctrl-btn speed-btn" data-speed="0.5">0.5×</button>
+      <button class="ctrl-btn speed-btn active" data-speed="1">1×</button>
+      <button class="ctrl-btn speed-btn" data-speed="2">2×</button>
+      <button class="ctrl-btn speed-btn" data-speed="4">4×</button>
+      <div class="dock-sep"></div>
+      <button class="ctrl-btn" id="btnReset" title="Reset">↻</button>
+      <button class="ctrl-btn" id="btnSound" title="Audio">🔇</button>
+      <button class="ctrl-btn active" id="btnTele" title="Panels">◈</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   * 1. LATTICE GEOMETRY (Radius-2 Hexagonal Lattice: 19 nodes, 42 edges, 24 triangles)
+   * ========================================================================= */
+  const TARGET_SCORE = 32;
+  const MAX_TURNS = 60;
+  const RADIUS = 2;
+
+  const DIRS = [
+    { dq:  1, dr:  0, glyph: '→' },
+    { dq:  1, dr: -1, glyph: '↗' },
+    { dq:  0, dr: -1, glyph: '↖' },
+    { dq: -1, dr:  0, glyph: '←' },
+    { dq: -1, dr:  1, glyph: '↙' },
+    { dq:  0, dr:  1, glyph: '↘' },
+  ];
+
+  const nodes = [];
+  const coordMap = new Map();
+  for (let r = -RADIUS; r <= RADIUS; r++) {
+    for (let q = -RADIUS; q <= RADIUS; q++) {
+      if (Math.abs(q + r) <= RADIUS) {
+        const id = nodes.length;
+        const nx = q + r * 0.5;
+        const ny = r * (Math.sqrt(3) / 2);
+        nodes.push({ id, q, r, nx, ny, neighbors: [], dirNeighbor: [-1,-1,-1,-1,-1,-1], triangles: [] });
+        coordMap.set(`${q},${r}`, id);
+      }
+    }
+  }
+  const N = nodes.length; // 19
+
+  const edges = [];
+  const edgeSet = new Set();
+  for (const n of nodes) {
+    for (let d = 0; d < 6; d++) {
+      const nid = coordMap.get(`${n.q + DIRS[d].dq},${n.r + DIRS[d].dr}`);
+      if (nid !== undefined) {
+        n.dirNeighbor[d] = nid;
+        n.neighbors.push({ id: nid, dir: d });
+        const key = n.id < nid ? `${n.id}-${nid}` : `${nid}-${n.id}`;
+        if (!edgeSet.has(key)) {
+          edgeSet.add(key);
+          edges.push([n.id, nid]);
+        }
+      }
+    }
+  }
+
+  const triangles = [];
+  const triSet = new Set();
+  for (const n of nodes) {
+    for (let d = 0; d < 6; d++) {
+      const a = n.dirNeighbor[d];
+      const b = n.dirNeighbor[(d + 1) % 6];
+      if (a !== -1 && b !== -1) {
+        const sorted = [n.id, a, b].sort((x, y) => x - y);
+        const key = sorted.join(',');
+        if (!triSet.has(key)) {
+          triSet.add(key);
+          const tid = triangles.length;
+          const cx = (nodes[sorted[0]].nx + nodes[sorted[1]].nx + nodes[sorted[2]].nx) / 3;
+          const cy = (nodes[sorted[0]].ny + nodes[sorted[1]].ny + nodes[sorted[2]].ny) / 3;
+          triangles.push({ id: tid, verts: sorted, cx, cy });
+          for (const v of sorted) nodes[v].triangles.push(tid);
+        }
+      }
+    }
+  }
+
+  const START_NODES = [coordMap.get('-2,0'), coordMap.get('2,0')];
+
+  function directionBetween(u, v) {
+    for (let d = 0; d < 6; d++) {
+      if (nodes[u].dirNeighbor[d] === v) return d;
+    }
+    return -1;
+  }
+
+  /* =========================================================================
+   * 2. PROCEDURAL WEB AUDIO ENGINE
+   * ========================================================================= */
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.enabled = false;
+      this.scale = [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00];
+    }
+
+    toggle() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      this.enabled = !this.enabled;
+      if (this.enabled && this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      return this.enabled;
+    }
+
+    _tone(freq, dur, type = 'sine', gainPeak = 0.08, delay = 0, freqEnd = null) {
+      if (!this.enabled || !this.ctx) return;
+      const t0 = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (freqEnd !== null) {
+        osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+      }
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    }
+
+    playLaunch(p) {
+      const f = p === 0 ? 520 : 380;
+      this._tone(f, 0.12, 'sine', 0.028, 0, f * 1.18);
+    }
+
+    playSelect(step) {
+      const f = step === 0 ? 660 : 880;
+      this._tone(f, 0.09, 'sine', 0.04, 0, f * 1.12);
+    }
+
+    playCapture(p, nodeId) {
+      const base = this.scale[nodeId % this.scale.length];
+      const f = p === 0 ? base * 1.0 : base * 0.75;
+      this._tone(f, 0.28, p === 0 ? 'triangle' : 'sine', 0.065);
+      this._tone(f * 2, 0.16, 'sine', 0.022, 0.01);
+    }
+
+    playSnareHit(p) {
+      // Crisp crystalline snap + resonant ping
+      this._tone(1280, 0.09, 'sawtooth', 0.045, 0, 420);
+      this._tone(p === 0 ? 880 : 659.25, 0.38, 'triangle', 0.085, 0.02);
+      this._tone(p === 0 ? 1318.5 : 987.77, 0.34, 'sine', 0.05, 0.04);
+      this._tone(110, 0.22, 'sine', 0.09, 0, 55);
+    }
+
+    playClash() {
+      this._tone(466.16, 0.24, 'triangle', 0.06, 0, 311.13);
+      this._tone(493.88, 0.24, 'sine', 0.05, 0, 329.63);
+    }
+
+    playStreak(len) {
+      const idx = Math.min(len + 1, this.scale.length - 1);
+      for (let i = 0; i < Math.min(len, 4); i++) {
+        this._tone(this.scale[(idx + i) % this.scale.length] * 1.5, 0.22, 'sine', 0.045, i * 0.055);
+      }
+    }
+
+    playHarvest(count0, count1) {
+      const total = Math.min(count0 + count1, 6);
+      for (let i = 0; i < total; i++) {
+        const f = this.scale[(i + 2) % this.scale.length] * (i % 2 === 0 ? 1.5 : 1.0);
+        this._tone(f, 0.24, 'sine', 0.028, i * 0.045);
+      }
+    }
+
+    playWin(winner) {
+      const chord = winner === 0
+        ? [293.66, 440.00, 587.33, 659.25, 880.00]
+        : [261.63, 392.00, 523.25, 659.25, 783.99];
+      chord.forEach((f, i) => {
+        this._tone(f, 0.9, 'triangle', 0.045, i * 0.07);
+      });
+    }
+  }
+  const sound = new SoundEngine();
+
+  /* =========================================================================
+   * 3. CORE GAME RULES ENGINE
+   * ========================================================================= */
+  function createMatchState() {
+    const owner = new Int8Array(N).fill(-1);
+    owner[START_NODES[0]] = 0;
+    owner[START_NODES[1]] = 1;
+    return {
+      owner,
+      score: [0, 0],
+      turn: 0,
+      head: [START_NODES[0], START_NODES[1]],
+      dir: [-1, -1],
+      streak: [0, 0],
+      streakNodes: [[START_NODES[0]], [START_NODES[1]]],
+      winner: -1, // -1 ongoing, 0 cyan, 1 amber, 2 draw
+      history: [],
+      aiMem: [createAIMemory(), createAIMemory()],
+    };
+  }
+
+  function createAIMemory() {
+    return {
+      oppGreedyRate: 0.55,
+      oppStreakRate: 0.65,
+      oppTop1Hits: 1.2,
+      oppTop2Hits: 0.8,
+      oppOtherHits: 0.6,
+      snaredCount: 0,
+      totalMoves: 0,
+      lastRankedOppMoves: null,
+    };
+  }
+
+  function getLegalMoves(owner, p) {
+    const set = new Set();
+    for (let i = 0; i < N; i++) {
+      if (owner[i] === p) {
+        for (const nb of nodes[i].neighbors) {
+          if (owner[nb.id] !== p) set.add(nb.id);
+        }
+      }
+    }
+    return Array.from(set);
+  }
+
+  function getOwnedTriangles(owner, p) {
+    const res = [];
+    for (const tri of triangles) {
+      if (owner[tri.verts[0]] === p && owner[tri.verts[1]] === p && owner[tri.verts[2]] === p) {
+        res.push(tri.id);
+      }
+    }
+    return res;
+  }
+
+  function countOwnedNodes(owner, p) {
+    let c = 0;
+    for (let i = 0; i < N; i++) if (owner[i] === p) c++;
+    return c;
+  }
+
+  function getContinuationTarget(state, p) {
+    const h = state.head[p];
+    const d = state.dir[p];
+    if (h === null || d === -1 || state.owner[h] !== p) return -1;
+    const nxt = nodes[h].dirNeighbor[d];
+    if (nxt !== -1 && state.owner[nxt] !== p) return nxt;
+    return -1;
+  }
+
+  function pickLaunchSource(state, p, target) {
+    const h = state.head[p];
+    const d = state.dir[p];
+    if (h !== null && d !== -1 && state.owner[h] === p && nodes[h].dirNeighbor[d] === target) {
+      return { src: h, dir: d, continues: true };
+    }
+    if (h !== null && state.owner[h] === p) {
+      const directDir = directionBetween(h, target);
+      if (directDir !== -1) {
+        return { src: h, dir: directDir, continues: false };
+      }
+    }
+    // Otherwise choose owned neighbor closest to head (or board center)
+    let bestSrc = -1;
+    let bestScore = -1e9;
+    const refX = h !== null ? nodes[h].nx : 0;
+    const refY = h !== null ? nodes[h].ny : 0;
+    for (const nb of nodes[target].neighbors) {
+      if (state.owner[nb.id] === p) {
+        const dx = nodes[nb.id].nx - refX;
+        const dy = nodes[nb.id].ny - refY;
+        const s = -Math.hypot(dx, dy) + nodes[nb.id].neighbors.length * 0.05;
+        if (s > bestScore) {
+          bestScore = s;
+          bestSrc = nb.id;
+        }
+      }
+    }
+    if (bestSrc === -1) return { src: START_NODES[p], dir: -1, continues: false };
+    return { src: bestSrc, dir: directionBetween(bestSrc, target), continues: false };
+  }
+
+  function resolveTurn(state, m0, s0, m1, s1) {
+    const prevOwner = new Int8Array(state.owner);
+    const launch0 = m0 !== -1 ? pickLaunchSource(state, 0, m0) : { src: -1, dir: -1, continues: false };
+    const launch1 = m1 !== -1 ? pickLaunchSource(state, 1, m1) : { src: -1, dir: -1, continues: false };
+
+    const hit0 = (s0 !== -1 && s0 === m1); // Cyan snares Amber
+    const hit1 = (s1 !== -1 && s1 === m0); // Amber snares Cyan
+    const clash = (m0 !== -1 && m0 === m1 && !hit0 && !hit1);
+
+    const outcome = {
+      turn: state.turn + 1,
+      moves: [m0, m1],
+      snares: [s0, s1],
+      launches: [launch0, launch1],
+      hit: [hit0, hit1],
+      mutualSnare: hit0 && hit1,
+      clash,
+      snareOrbs: [0, 0],
+      streakOrbs: [0, 0],
+      newStreakLen: [0, 0],
+      streakRay: [[], []],
+      harvestTris: [[], []],
+      newTris: [[], []],
+      capturedBy: [ [], [] ],
+      neutralized: [],
+    };
+
+    const prevTris0 = new Set(getOwnedTriangles(prevOwner, 0));
+    const prevTris1 = new Set(getOwnedTriangles(prevOwner, 1));
+
+    const applyCleanMove = (p, target, launch) => {
+      if (target === -1) return;
+      state.owner[target] = p;
+      outcome.capturedBy[p].push(target);
+      if (launch.continues && state.streak[p] >= 1) {
+        state.streak[p] += 1;
+        state.streakNodes[p] = [...state.streakNodes[p], target];
+        state.head[p] = target;
+        state.dir[p] = launch.dir;
+        const bonus = state.streak[p] - 1;
+        state.score[p] += bonus;
+        outcome.streakOrbs[p] = bonus;
+        outcome.newStreakLen[p] = state.streak[p];
+        outcome.streakRay[p] = [...state.streakNodes[p]];
+      } else {
+        state.streak[p] = 1;
+        state.streakNodes[p] = [launch.src, target];
+        state.head[p] = target;
+        state.dir[p] = launch.dir;
+        outcome.newStreakLen[p] = 1;
+      }
+    };
+
+    const resetStreak = (p) => {
+      state.streak[p] = 0;
+      state.head[p] = null;
+      state.dir[p] = -1;
+      state.streakNodes[p] = [];
+    };
+
+    if (hit0 && hit1) {
+      // Mutual snare: both moves shatter symmetrically
+      resetStreak(0);
+      resetStreak(1);
+    } else if (clash) {
+      // Head-on collision: neutralize contested node
+      state.owner[m0] = -1;
+      outcome.neutralized.push(m0);
+      resetStreak(0);
+      resetStreak(1);
+    } else {
+      // Process Cyan's snare & move
+      if (hit0) {
+        // Amber intercepted!
+        resetStreak(1);
+        state.owner[m1] = 0;
+        outcome.capturedBy[0].push(m1);
+        state.score[0] += 2;
+        outcome.snareOrbs[0] = 2;
+      }
+      if (hit1) {
+        // Cyan intercepted!
+        resetStreak(0);
+        state.owner[m0] = 1;
+        outcome.capturedBy[1].push(m0);
+        state.score[1] += 2;
+        outcome.snareOrbs[1] = 2;
+      }
+
+      // Un-snared moves resolve cleanly
+      if (!hit1 && m0 !== -1) {
+        if (!(hit0 && m0 === m1)) {
+          applyCleanMove(0, m0, launch0);
+        } else {
+          // Cyan moved onto the same node it snared: update streak nicely
+          applyCleanMove(0, m0, launch0);
+        }
+      }
+      if (!hit0 && m1 !== -1) {
+        if (!(hit1 && m1 === m0)) {
+          applyCleanMove(1, m1, launch1);
+        } else {
+          applyCleanMove(1, m1, launch1);
+        }
+      }
+    }
+
+    // Harvest lit triangles
+    const curTris0 = getOwnedTriangles(state.owner, 0);
+    const curTris1 = getOwnedTriangles(state.owner, 1);
+    outcome.harvestTris[0] = curTris0;
+    outcome.harvestTris[1] = curTris1;
+    outcome.newTris[0] = curTris0.filter(id => !prevTris0.has(id));
+    outcome.newTris[1] = curTris1.filter(id => !prevTris1.has(id));
+
+    state.score[0] += curTris0.length;
+    state.score[1] += curTris1.length;
+    state.turn += 1;
+
+    // Check victory conditions
+    const cnt0 = countOwnedNodes(state.owner, 0);
+    const cnt1 = countOwnedNodes(state.owner, 1);
+    if (cnt0 === 0 && cnt1 === 0) {
+      state.winner = 2;
+    } else if (cnt0 === 0) {
+      state.winner = 1;
+    } else if (cnt1 === 0) {
+      state.winner = 0;
+    } else if (cnt0 === N) {
+      state.winner = 0;
+    } else if (cnt1 === N) {
+      state.winner = 1;
+    } else if (state.score[0] >= TARGET_SCORE || state.score[1] >= TARGET_SCORE) {
+      if (state.score[0] > state.score[1]) state.winner = 0;
+      else if (state.score[1] > state.score[0]) state.winner = 1;
+      // Tie at >= TARGET_SCORE continues to sudden death
+    } else if (state.turn >= MAX_TURNS) {
+      if (state.score[0] > state.score[1]) state.winner = 0;
+      else if (state.score[1] > state.score[0]) state.winner = 1;
+      else if (cnt0 !== cnt1) state.winner = cnt0 > cnt1 ? 0 : 1;
+      else state.winner = 2;
+    }
+
+    state.history.push(outcome);
+    return outcome;
+  }
+
+  /* =========================================================================
+   * 4. GENUINE GAME-THEORETIC AI ENGINES (M-01, M-02, M-03, M-04)
+   * ========================================================================= */
+  const AI_MODELS = ['M-01', 'M-02', 'M-03', 'M-04'];
+  const P0_MODES = ['YOU', 'M-01', 'M-02', 'M-03', 'M-04'];
+
+  function evaluateMoveValue(state, p, target, weights = {}) {
+    const opp = 1 - p;
+    const wTri = weights.tri ?? 4.2;
+    const wBreak = weights.brk ?? 4.5;
+    const wStreak = weights.streak ?? 2.1;
+    const wSetup = weights.setup ?? 0.95;
+    const wBlock = weights.block ?? 0.85;
+    const wAttack = weights.attack ?? 0.65;
+
+    let val = 0.6 + nodes[target].neighbors.length * 0.14;
+    const wasEnemy = state.owner[target] === opp;
+    if (wasEnemy) val += wAttack;
+
+    // Triangle completions, enemy triangle breaks, setups & blocks
+    let triComplete = 0;
+    let triBreak = 0;
+    for (const tid of nodes[target].triangles) {
+      const verts = triangles[tid].verts;
+      let myC = 0, oppC = 0;
+      for (const v of verts) {
+        if (v === target) continue;
+        if (state.owner[v] === p) myC++;
+        else if (state.owner[v] === opp) oppC++;
+      }
+      if (myC === 2) {
+        val += wTri;
+        triComplete++;
+      } else if (myC === 1 && oppC === 0) {
+        val += wSetup;
+      }
+      if (wasEnemy && oppC === 2) {
+        val += wBreak;
+        triBreak++;
+      } else if (!wasEnemy && oppC === 2) {
+        val += wBlock;
+      }
+    }
+
+    // Momentum continuation value
+    const contTarget = getContinuationTarget(state, p);
+    if (target === contTarget && state.streak[p] >= 1) {
+      const nextBonus = state.streak[p]; // streak 1->2 gives +1, 2->3 gives +2, etc.
+      val += wStreak * nextBonus;
+      // Lookahead if ray can continue one step further
+      const nxt2 = nodes[target].dirNeighbor[state.dir[p]];
+      if (nxt2 !== -1 && state.owner[nxt2] !== p) val += 0.65;
+    }
+
+    // Endgame urgency: if taking this node pushes us across TARGET_SCORE
+    const curTris = getOwnedTriangles(state.owner, p).length;
+    const extraStreak = (target === contTarget && state.streak[p] >= 1) ? state.streak[p] : 0;
+    if (state.score[p] + curTris + triComplete + extraStreak >= TARGET_SCORE) {
+      val += 5.5;
+    }
+
+    // Elimination threat
+    if (wasEnemy && countOwnedNodes(state.owner, opp) === 1) {
+      val += 14.0;
+    }
+
+    return val;
+  }
+
+  function softmax(values, temp = 1.0) {
+    if (values.length === 0) return [];
+    const maxV = Math.max(...values);
+    const exps = values.map(v => Math.exp((v - maxV) / Math.max(0.08, temp)));
+    const sum = exps.reduce((a, b) => a + b, 0) || 1;
+    return exps.map(e => e / sum);
+  }
+
+  function sampleIndex(probs) {
+    let r = Math.random();
+    for (let i = 0; i < probs.length; i++) {
+      r -= probs[i];
+      if (r <= 0) return i;
+    }
+    return probs.length - 1;
+  }
+
+  function calcEntropy(probs) {
+    let h = 0;
+    for (const p of probs) {
+      if (p > 1e-9) h -= p * Math.log2(p);
+    }
+    return h;
+  }
+
+  function updateAIMemory(state, outcome) {
+    for (let p = 0; p < 2; p++) {
+      const opp = 1 - p;
+      const mem = state.aiMem[p];
+      const oppMove = outcome.moves[opp];
+      if (mem.lastRankedOppMoves && oppMove !== -1) {
+        const rank = mem.lastRankedOppMoves.indexOf(oppMove);
+        const alpha = 0.25;
+        if (rank === 0) {
+          mem.oppTop1Hits = mem.oppTop1Hits * (1 - alpha) + 2.2 * alpha;
+          mem.oppGreedyRate = mem.oppGreedyRate * (1 - alpha) + 1.0 * alpha;
+        } else if (rank === 1) {
+          mem.oppTop2Hits = mem.oppTop2Hits * (1 - alpha) + 2.0 * alpha;
+          mem.oppGreedyRate = mem.oppGreedyRate * (1 - alpha) + 0.35 * alpha;
+        } else {
+          mem.oppOtherHits = mem.oppOtherHits * (1 - alpha) + 1.8 * alpha;
+          mem.oppGreedyRate = mem.oppGreedyRate * (1 - alpha) + 0.0 * alpha;
+        }
+      }
+      mem.totalMoves++;
+      if (outcome.hit[opp]) mem.snaredCount++;
+    }
+  }
+
+  function computeAIDecision(state, p, modelId) {
+    const opp = 1 - p;
+    const myMoves = getLegalMoves(state.owner, p);
+    const oppMoves = getLegalMoves(state.owner, opp);
+    const mem = state.aiMem[p];
+
+    const moveProbsFull = new Float64Array(N);
+    const snareProbsFull = new Float64Array(N);
+
+    if (myMoves.length === 0) {
+      return { move: -1, snare: -1, moveProbs: moveProbsFull, snareProbs: snareProbsFull, entropy: 0, confidence: 0, depth: 1 };
+    }
+
+    // Evaluate base utilities
+    const weights = modelId === 'M-03'
+      ? { tri: 3.6, brk: 4.9, streak: 3.4, setup: 0.8, block: 0.7, attack: 1.3 }
+      : { tri: 4.2, brk: 4.5, streak: 2.2, setup: 0.95, block: 0.85, attack: 0.7 };
+
+    const myVals = myMoves.map(m => evaluateMoveValue(state, p, m, weights));
+    const oppVals = oppMoves.map(m => evaluateMoveValue(state, opp, m));
+
+    // Rank opponent moves for online memory updates next turn
+    const oppOrder = oppMoves.map((m, idx) => ({ m, v: oppVals[idx] })).sort((a, b) => b.v - a.v);
+    mem.lastRankedOppMoves = oppOrder.map(x => x.m);
+
+    // Snare payoff for catching opponent on node m:
+    // Cancels oppVal(m) + steals m (worth ~myVal(m)) + 2 snare orbs (~3.2)
+    const snarePayoffs = oppMoves.map((m, idx) => {
+      const stealVal = state.owner[m] === p ? 1.8 : 2.6;
+      return oppVals[idx] * 0.85 + stealVal + 3.2;
+    });
+
+    let myMoveP = [];
+    let mySnareP = [];
+    let depth = 1;
+
+    if (modelId === 'M-01') {
+      // M-01: Online Bayesian Tracker (Level-1 Adaptive)
+      depth = 1;
+      const oppTemp = Math.max(0.75, 2.0 - mem.oppGreedyRate * 1.15);
+      const oppPrior = softmax(oppVals, oppTemp);
+      const totalRankW = mem.oppTop1Hits + mem.oppTop2Hits + mem.oppOtherHits;
+      const expectedSnareU = oppMoves.map((m, i) => {
+        const rank = mem.lastRankedOppMoves.indexOf(m);
+        const rankBoost = rank === 0 ? mem.oppTop1Hits : (rank === 1 ? mem.oppTop2Hits : mem.oppOtherHits);
+        const postP = oppPrior[i] * (0.55 + 0.9 * (rankBoost / totalRankW));
+        return postP * snarePayoffs[i];
+      });
+      mySnareP = softmax(expectedSnareU, 0.72);
+      // Slight self-evasion when repeatedly snared
+      const oppExpected = softmax(myVals, 1.25);
+      const adaptPen = 0.25 + Math.min(0.45, (mem.snaredCount / Math.max(3, mem.totalMoves)) * 0.85);
+      const safeMyVals = myMoves.map((m, i) => myVals[i] - adaptPen * oppExpected[i] * (myVals[i] + 5.0));
+      myMoveP = softmax(safeMyVals, 1.35);
+    } else if (modelId === 'M-02') {
+      // M-02: Level-2 Recursive Feinter (Theory of Mind)
+      depth = 2;
+      const oppExpectedSnareOnMe = softmax(myVals, 1.15);
+      const feintRate = 0.68 + Math.min(0.4, (mem.snaredCount / Math.max(3, mem.totalMoves)) * 0.85);
+      const adjustedMyVals = myMoves.map((m, i) => {
+        const lossIfSnared = myVals[i] + 5.8;
+        return myVals[i] - feintRate * oppExpectedSnareOnMe[i] * lossIfSnared;
+      });
+      myMoveP = softmax(adjustedMyVals, 1.12);
+
+      const oppGreedy = softmax(oppVals, 1.05);
+      const oppFeint = softmax(oppVals.map((v, i) => v - 0.7 * oppGreedy[i] * (v + 5.2)), 1.1);
+      const mix = Math.min(0.82, Math.max(0.22, mem.oppGreedyRate));
+      const oppBelief = oppMoves.map((_, i) => mix * oppGreedy[i] + (1 - mix) * oppFeint[i]);
+      const snareEV = oppMoves.map((_, i) => oppBelief[i] * snarePayoffs[i]);
+      mySnareP = softmax(snareEV, 0.58);
+    } else if (modelId === 'M-03') {
+      // M-03: Kinetic Momentum Striker
+      depth = 1;
+      const oppSnareEst = softmax(myVals, 1.18);
+      const boldVals = myMoves.map((m, i) => myVals[i] - 0.52 * oppSnareEst[i] * (myVals[i] + 5.0));
+      myMoveP = softmax(boldVals, 1.05);
+      const oppBelief = softmax(oppVals, 1.15);
+      mySnareP = softmax(oppMoves.map((_, i) => oppBelief[i] * snarePayoffs[i]), 0.62);
+    } else {
+      // M-04: Regret-Matching Approximate Nash Equilibrium Solver + Online Rank Exploit
+      depth = 3;
+      const nA = myMoves.length;
+      const nB = oppMoves.length;
+
+      // Subgame 1: My Move vs Opp Snare (true zero-sum capture+orb swing)
+      let regMoveA = new Float64Array(nA);
+      let regSnareB = new Float64Array(nA);
+      let sumMoveA = new Float64Array(nA);
+      let stratA = new Float64Array(nA).fill(1 / nA);
+      let stratSB = new Float64Array(nA).fill(1 / nA);
+
+      const ITERS = 42;
+      for (let it = 0; it < ITERS; it++) {
+        const uA = new Float64Array(nA);
+        const uSB = new Float64Array(nA);
+        let evA = 0, evSB = 0;
+        for (let i = 0; i < nA; i++) {
+          const v = myVals[i];
+          const snaredLoss = -(v * 0.95 + 6.8);
+          uA[i] = (1 - stratSB[i]) * v + stratSB[i] * snaredLoss;
+          uSB[i] = stratA[i] * (v * 1.95 + 6.8);
+          evA += stratA[i] * uA[i];
+          evSB += stratSB[i] * uSB[i];
+        }
+        let sA = 0, sB = 0;
+        for (let i = 0; i < nA; i++) {
+          regMoveA[i] += (uA[i] - evA);
+          regSnareB[i] += (uSB[i] - evSB);
+          stratA[i] = Math.max(0, regMoveA[i]);
+          stratSB[i] = Math.max(0, regSnareB[i]);
+          sA += stratA[i];
+          sB += stratSB[i];
+        }
+        for (let i = 0; i < nA; i++) {
+          stratA[i] = sA > 1e-9 ? stratA[i] / sA : 1 / nA;
+          stratSB[i] = sB > 1e-9 ? stratSB[i] / sB : 1 / nA;
+          sumMoveA[i] += stratA[i];
+        }
+      }
+      myMoveP = Array.from(sumMoveA, x => x / ITERS);
+
+      // Subgame 2: Opp Move vs My Snare (Nash + online rank-tracking exploit)
+      if (nB > 0) {
+        let regMoveB = new Float64Array(nB);
+        let regSnareA = new Float64Array(nB);
+        let sumSnareA = new Float64Array(nB);
+        let stratB = new Float64Array(nB).fill(1 / nB);
+        let stratSA = new Float64Array(nB).fill(1 / nB);
+
+        for (let it = 0; it < ITERS; it++) {
+          const uB = new Float64Array(nB);
+          const uSA = new Float64Array(nB);
+          let evB = 0, evSA = 0;
+          for (let j = 0; j < nB; j++) {
+            const v = oppVals[j];
+            uB[j] = (1 - stratSA[j]) * v - stratSA[j] * (v * 0.95 + 6.8);
+            uSA[j] = stratB[j] * snarePayoffs[j];
+            evB += stratB[j] * uB[j];
+            evSA += stratSA[j] * uSA[j];
+          }
+          let sB = 0, sA = 0;
+          for (let j = 0; j < nB; j++) {
+            regMoveB[j] += (uB[j] - evB);
+            regSnareA[j] += (uSA[j] - evSA);
+            stratB[j] = Math.max(0, regMoveB[j]);
+            stratSA[j] = Math.max(0, regSnareA[j]);
+            sB += stratB[j];
+            sA += stratSA[j];
+          }
+          for (let j = 0; j < nB; j++) {
+            stratB[j] = sB > 1e-9 ? stratB[j] / sB : 1 / nB;
+            stratSA[j] = sA > 1e-9 ? stratSA[j] / sA : 1 / nB;
+            sumSnareA[j] += stratSA[j];
+          }
+        }
+        const nashSnare = Array.from(sumSnareA, x => x / ITERS);
+        const totalRankW = mem.oppTop1Hits + mem.oppTop2Hits + mem.oppOtherHits;
+        const oppPrior = softmax(oppVals, 1.15);
+        const empSnareU = oppMoves.map((m, j) => {
+          const rank = mem.lastRankedOppMoves.indexOf(m);
+          const w = rank === 0 ? mem.oppTop1Hits : (rank === 1 ? mem.oppTop2Hits : mem.oppOtherHits);
+          return oppPrior[j] * (w / totalRankW) * snarePayoffs[j];
+        });
+        const empSnare = softmax(empSnareU, 0.55);
+        mySnareP = nashSnare.map((pN, j) => 0.65 * pN + 0.35 * empSnare[j]);
+      }
+    }
+
+    // Normalize defensively
+    const norm = arr => {
+      const s = arr.reduce((a, b) => a + b, 0);
+      return s > 1e-9 ? arr.map(x => x / s) : arr.map(() => 1 / Math.max(1, arr.length));
+    };
+    myMoveP = norm(myMoveP);
+    mySnareP = oppMoves.length ? norm(mySnareP) : [];
+
+    for (let i = 0; i < myMoves.length; i++) moveProbsFull[myMoves[i]] = myMoveP[i];
+    for (let j = 0; j < oppMoves.length; j++) snareProbsFull[oppMoves[j]] = mySnareP[j];
+
+    const move = myMoves[sampleIndex(myMoveP)];
+    const snare = oppMoves.length ? oppMoves[sampleIndex(mySnareP)] : -1;
+    const entropy = calcEntropy(myMoveP);
+    const confidence = mySnareP.length ? Math.max(...mySnareP) : 0;
+
+    return { move, snare, moveProbs: moveProbsFull, snareProbs: snareProbsFull, entropy, confidence, depth };
+  }
+
+  /* =========================================================================
+   * 5. VISUAL ENGINE, ANIMATION TIMELINE & PARTICLE SYSTEM
+   * ========================================================================= */
+  const COLOR = [
+    { main: '#38f2ff', soft: 'rgba(56, 242, 255, 0.22)', glow: 'rgba(56, 242, 255, 0.65)', dark: '#0c3b4a' },
+    { main: '#ffb020', soft: 'rgba(255, 176, 32, 0.22)', glow: 'rgba(255, 176, 32, 0.65)', dark: '#4a2c0a' },
+  ];
+
+  const boardCanvas = document.getElementById('boardCanvas');
+  const ctx = boardCanvas.getContext('2d');
+  const boardFrame = document.getElementById('boardFrame');
+
+  const ui = {
+    score: [document.getElementById('score0'), document.getElementById('score1')],
+    bar: [document.getElementById('bar0'), document.getElementById('bar1')],
+    wins: [document.getElementById('wins0'), document.getElementById('wins1')],
+    modelBtn: [document.getElementById('btnModel0'), document.getElementById('btnModel1')],
+    teleTitle: [document.getElementById('teleTitle0'), document.getElementById('teleTitle1')],
+    depth: [document.getElementById('depth0'), document.getElementById('depth1')],
+    miniM: [document.getElementById('miniM0'), document.getElementById('miniM1')],
+    miniS: [document.getElementById('miniS0'), document.getElementById('miniS1')],
+    ent: [document.getElementById('ent0'), document.getElementById('ent1')],
+    conf: [document.getElementById('conf0'), document.getElementById('conf1')],
+    tri: [document.getElementById('tri0'), document.getElementById('tri1')],
+    spark: [document.getElementById('spark0'), document.getElementById('spark1')],
+    tape: [document.getElementById('tape0'), document.getElementById('tape1')],
+    roundLabel: document.getElementById('roundLabel'),
+    turnLabel: document.getElementById('turnLabel'),
+    recDot: document.getElementById('recDot'),
+    endOverlay: document.getElementById('endOverlay'),
+    endSigil: document.getElementById('endSigil'),
+    endScore: document.getElementById('endScore'),
+    endProgressBar: document.getElementById('endProgressBar'),
+    btnRematch: document.getElementById('btnRematch'),
+    turnPrompt: document.getElementById('turnPrompt'),
+    promptStep: document.getElementById('promptStep'),
+    promptText: document.getElementById('promptText'),
+    btnUndo: document.getElementById('btnUndo'),
+    btnMode: document.getElementById('btnMode'),
+    stage: document.getElementById('stage'),
+    phaseSegs: document.querySelectorAll('#phaseStrip .phase-seg'),
+  };
+
+  let state = createMatchState();
+  let visualOwner = new Int8Array(state.owner);
+  let visualScore = [0, 0];
+  let visualStreakNodes = [[...state.streakNodes[0]], [...state.streakNodes[1]]];
+  let visualHead = [...state.head];
+  let visualDir = [...state.dir];
+  let visualStreak = [...state.streak];
+
+  let models = ['M-04', 'M-02'];
+  let lastAI0 = 'M-04';
+  let seriesWins = [0, 0];
+  let roundNumber = 1;
+  let paused = false;
+  let speed = 1.0;
+  let stepRequested = false;
+
+  // Human vs AI interactive turn state
+  let human = {
+    phase: 'idle', // 'idle' | 'move' | 'snare' | 'animating'
+    legalMoves: [],
+    legalSnares: [],
+    chosenMove: -1,
+    chosenSnare: -1,
+    hoverNode: -1,
+    snareAttempts: 0,
+    snareHits: 0,
+  };
+
+  function isHumanMode() {
+    return models[0] === 'YOU';
+  }
+
+  // Cycle animation state
+  // Phases within one cycle (duration = 2.4s at 1x):
+  //   0.00 - 0.26 : THINK (deliberating, belief maps shimmer)
+  //   0.26 - 0.52 : PROJECT (beams travel, snares lock on)
+  //   0.52 - 0.78 : RESOLVE (impacts, shatters, captures, streaks)
+  //   0.78 - 1.00 : HARVEST (triangles pulse, orbs arc into score bars)
+  const CYCLE_DURATION = 2.35;
+  const MATCH_END_PAUSE = 3.2;
+
+  let cycleT = 0;
+  let cyclePhaseApplied = { launched: false, resolved: false, harvested: false };
+  let currentDecisions = [null, null];
+  let pendingOutcome = null;
+  let matchEndTimer = 0;
+
+  let entropyHist = [[], []];
+  let tapeLogs = [[], []];
+  let particles = [];
+  let rings = [];
+  let flyingOrbs = [];
+  let floatPings = [];
+  let triFlash = new Float32Array(triangles.length);
+  let nodePulse = new Float32Array(N);
+
+  // Board layout metrics (updated on resize)
+  let W = 800, H = 600, CX = 400, CY = 300, SCALE = 85;
+  function nodePos(id) {
+    return {
+      x: CX + nodes[id].nx * SCALE,
+      y: CY + nodes[id].ny * SCALE,
+    };
+  }
+
+  function resizeCanvas() {
+    const rect = boardFrame.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(200, rect.width);
+    H = Math.max(200, rect.height);
+    boardCanvas.width = Math.round(W * dpr);
+    boardCanvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    CX = W * 0.5;
+    CY = H * 0.51;
+    SCALE = Math.min(W / 5.3, H / 4.7);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  /* =========================================================================
+   * 6. PARTICLE & ORB EFFECTS
+   * ========================================================================= */
+  function spawnBurst(x, y, color, count = 16, spd = 120) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const v = spd * (0.4 + Math.random() * 0.85);
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * v,
+        vy: Math.sin(ang) * v,
+        life: 0,
+        maxLife: 0.42 + Math.random() * 0.35,
+        size: 1.5 + Math.random() * 2.4,
+        color,
+      });
+    }
+  }
+
+  function spawnRing(x, y, color, r0 = 8, r1 = 48, dur = 0.48, lw = 2.2) {
+    rings.push({ x, y, color, r0, r1, life: 0, maxLife: dur, lw });
+  }
+
+  function spawnPing(x, y, text, color, scale = 1.0) {
+    floatPings.push({ x, y, text, color, scale, life: 0, maxLife: 0.92 });
+  }
+
+  function spawnOrb(x, y, p, delay = 0) {
+    const targetX = p === 0 ? W * 0.16 : W * 0.84;
+    const targetY = -12;
+    const midX = (x + targetX) * 0.5 + (p === 0 ? -45 : 45) + (Math.random() - 0.5) * 40;
+    const midY = Math.min(y, H * 0.35) - 55 - Math.random() * 35;
+    flyingOrbs.push({
+      p,
+      x0: x, y0: y,
+      cx: midX, cy: midY,
+      x1: targetX, y1: targetY,
+      t: -delay,
+      dur: 0.52 + Math.random() * 0.12,
+      done: false,
+      color: COLOR[p].main,
+    });
+  }
+
+  /* =========================================================================
+   * 7. TELEMETRY RENDERING (MINI LATTICES, SPARKLINES, SYMBOLIC TAPE)
+   * ========================================================================= */
+  function drawMiniLattice(canvas, probs, p, isSnare) {
+    const mctx = canvas.getContext('2d');
+    const cw = canvas.width, ch = canvas.height;
+    mctx.clearRect(0, 0, cw, ch);
+    const mcx = cw * 0.5, mcy = ch * 0.52, ms = Math.min(cw / 5.2, ch / 4.7);
+
+    // Subtle edges
+    mctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    for (const [u, v] of edges) {
+      mctx.moveTo(mcx + nodes[u].nx * ms, mcy + nodes[u].ny * ms);
+      mctx.lineTo(mcx + nodes[v].nx * ms, mcy + nodes[v].ny * ms);
+    }
+    mctx.stroke();
+
+    const maxP = probs ? Math.max(0.01, ...probs) : 1;
+    for (let i = 0; i < N; i++) {
+      const x = mcx + nodes[i].nx * ms;
+      const y = mcy + nodes[i].ny * ms;
+      const prob = probs ? probs[i] : 0;
+
+      // Base node
+      mctx.fillStyle = visualOwner[i] === 0
+        ? 'rgba(56, 242, 255, 0.25)'
+        : visualOwner[i] === 1
+          ? 'rgba(255, 176, 32, 0.25)'
+          : 'rgba(148, 163, 184, 0.14)';
+      mctx.beginPath();
+      mctx.arc(x, y, 3.2, 0, Math.PI * 2);
+      mctx.fill();
+
+      if (prob > 0.015) {
+        const norm = Math.pow(prob / maxP, 0.65);
+        const rad = 4.5 + norm * 7.5;
+        if (isSnare) {
+          mctx.strokeStyle = p === 0
+            ? `rgba(56, 242, 255, ${0.28 + norm * 0.72})`
+            : `rgba(255, 176, 32, ${0.28 + norm * 0.72})`;
+          mctx.lineWidth = 1.6;
+          mctx.beginPath();
+          mctx.arc(x, y, rad * 0.88, 0, Math.PI * 2);
+          mctx.stroke();
+        } else {
+          const g = mctx.createRadialGradient(x, y, 0, x, y, rad * 1.25);
+          g.addColorStop(0, p === 0
+            ? `rgba(56, 242, 255, ${0.35 + norm * 0.65})`
+            : `rgba(255, 176, 32, ${0.35 + norm * 0.65})`);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          mctx.fillStyle = g;
+          mctx.beginPath();
+          mctx.arc(x, y, rad * 1.25, 0, Math.PI * 2);
+          mctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawSparkline(canvas, data, p) {
+    const sctx = canvas.getContext('2d');
+    const cw = canvas.width, ch = canvas.height;
+    sctx.clearRect(0, 0, cw, ch);
+    if (data.length < 2) return;
+
+    const maxH = 3.2;
+    sctx.beginPath();
+    for (let i = 0; i < data.length; i++) {
+      const x = (i / Math.max(1, data.length - 1)) * (cw - 8) + 4;
+      const y = ch - 6 - (Math.min(maxH, data[i]) / maxH) * (ch - 14);
+      if (i === 0) sctx.moveTo(x, y);
+      else sctx.lineTo(x, y);
+    }
+    sctx.strokeStyle = COLOR[p].main;
+    sctx.lineWidth = 2;
+    sctx.stroke();
+
+    // Subtle fill underneath
+    sctx.lineTo(cw - 4, ch - 2);
+    sctx.lineTo(4, ch - 2);
+    sctx.closePath();
+    sctx.fillStyle = p === 0 ? 'rgba(56, 242, 255, 0.12)' : 'rgba(255, 176, 32, 0.12)';
+    sctx.fill();
+  }
+
+  function formatCoord(id) {
+    if (id === -1 || id === undefined) return '·';
+    const n = nodes[id];
+    const qs = n.q >= 0 ? `+${n.q}` : `${n.q}`;
+    const rs = n.r >= 0 ? `+${n.r}` : `${n.r}`;
+    return `${qs},${rs}`;
+  }
+
+  function pushTapeLog(p, outcome) {
+    const tStr = String(outcome.turn).padStart(2, '0');
+    const mCoord = formatCoord(outcome.moves[p]);
+    const dirG = outcome.launches[p].dir >= 0 ? DIRS[outcome.launches[p].dir].glyph : '·';
+    const badges = [];
+    if (outcome.hit[p] && !outcome.mutualSnare) badges.push(`<span style="color:${COLOR[p].main}">⌖+2</span>`);
+    if (outcome.hit[1 - p] && !outcome.mutualSnare) badges.push(`<span style="color:#ef4444">✕</span>`);
+    if (outcome.mutualSnare) badges.push(`<span style="color:#e2e8f0">⌖✕</span>`);
+    if (outcome.clash) badges.push(`<span style="color:#e2e8f0">◇○</span>`);
+    if (outcome.streakOrbs[p] > 0) badges.push(`<span style="color:${COLOR[p].main}">⚡+${outcome.streakOrbs[p]}</span>`);
+    if (outcome.harvestTris[p].length > 0) badges.push(`<span style="color:#94a3b8">△${outcome.harvestTris[p].length}</span>`);
+
+    tapeLogs[p].unshift(`
+      <span>T${tStr} ${dirG} (${mCoord})</span>
+      <span class="tape-glyphs">${badges.join(' ')}</span>
+    `);
+    if (tapeLogs[p].length > 9) tapeLogs[p].pop();
+
+    ui.tape[p].innerHTML = tapeLogs[p]
+      .map((html, idx) => `<div class="tape-line ${idx === 0 ? 'latest' : ''}">${html}</div>`)
+      .join('');
+  }
+
+  function drawVeiledMiniLattice(canvas, p) {
+    const mctx = canvas.getContext('2d');
+    const cw = canvas.width, ch = canvas.height;
+    mctx.clearRect(0, 0, cw, ch);
+    const mcx = cw * 0.5, mcy = ch * 0.52, ms = Math.min(cw / 5.2, ch / 4.7);
+    mctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    for (const [u, v] of edges) {
+      mctx.moveTo(mcx + nodes[u].nx * ms, mcy + nodes[u].ny * ms);
+      mctx.lineTo(mcx + nodes[v].nx * ms, mcy + nodes[v].ny * ms);
+    }
+    mctx.stroke();
+    for (let i = 0; i < N; i++) {
+      mctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+      mctx.beginPath();
+      mctx.arc(mcx + nodes[i].nx * ms, mcy + nodes[i].ny * ms, 2.5, 0, Math.PI * 2);
+      mctx.fill();
+    }
+    mctx.fillStyle = p === 0 ? 'rgba(56, 242, 255, 0.55)' : 'rgba(255, 176, 32, 0.55)';
+    mctx.font = '600 22px "JetBrains Mono", Consolas, monospace';
+    mctx.textAlign = 'center';
+    mctx.textBaseline = 'middle';
+    mctx.fillText('?', mcx, mcy);
+  }
+
+  function updatePromptUI() {
+    if (!isHumanMode() || matchEndTimer > 0) {
+      ui.turnPrompt.classList.remove('show', 'snare');
+      return;
+    }
+    ui.turnPrompt.classList.add('show');
+    if (human.phase === 'move') {
+      ui.turnPrompt.classList.remove('snare');
+      ui.promptStep.textContent = '1';
+      ui.promptText.textContent = '点击青色高亮节点 · 选择落子 ●';
+      ui.btnUndo.style.display = 'none';
+    } else if (human.phase === 'snare') {
+      ui.turnPrompt.classList.add('snare');
+      ui.promptStep.textContent = '2';
+      ui.promptText.textContent = '点击虚线候选 · 预判对手落子 ⌖';
+      ui.btnUndo.style.display = 'inline-block';
+    } else {
+      ui.turnPrompt.classList.remove('snare');
+      ui.promptStep.textContent = '·';
+      ui.promptText.textContent = '同步结算中…';
+      ui.btnUndo.style.display = 'none';
+    }
+  }
+
+  function updateHUD() {
+    for (let p = 0; p < 2; p++) {
+      ui.score[p].textContent = String(visualScore[p]).padStart(2, '0');
+      const pct = Math.min(100, (visualScore[p] / TARGET_SCORE) * 100);
+      ui.bar[p].style.width = `${pct}%`;
+      ui.wins[p].textContent = String(seriesWins[p]);
+      ui.modelBtn[p].textContent = models[p];
+      ui.modelBtn[p].classList.toggle('is-human', p === 0 && isHumanMode());
+      ui.teleTitle[p].textContent = `${p === 0 ? '◇' : '○'} ${models[p]}`;
+      ui.tri[p].textContent = String(getOwnedTriangles(visualOwner, p).length);
+    }
+    ui.roundLabel.textContent = `R·${String(roundNumber).padStart(2, '0')}`;
+    ui.turnLabel.textContent = `T·${String(state.turn).padStart(2, '0')}`;
+    ui.btnMode.classList.toggle('active', isHumanMode());
+    ui.btnMode.textContent = isHumanMode() ? '◈ 观战 AI' : '◇ 对战 AI';
+    updatePromptUI();
+  }
+
+  function updateDepthDots(p, depth) {
+    const dots = ui.depth[p].children;
+    for (let i = 0; i < dots.length; i++) {
+      dots[i].classList.toggle('on', i < depth);
+    }
+  }
+
+  /* =========================================================================
+   * 8. MATCH FLOW & TURN EXECUTION
+   * ========================================================================= */
+  function renderAITelemetry(p, dec) {
+    ui.ent[p].textContent = dec.entropy.toFixed(2);
+    ui.conf[p].textContent = dec.confidence.toFixed(2);
+    updateDepthDots(p, dec.depth);
+    entropyHist[p].push(dec.entropy);
+    if (entropyHist[p].length > 26) entropyHist[p].shift();
+    drawMiniLattice(ui.miniM[p], dec.moveProbs, p, false);
+    drawMiniLattice(ui.miniS[p], dec.snareProbs, p, true);
+    drawSparkline(ui.spark[p], entropyHist[p], p);
+  }
+
+  function renderHumanTelemetry() {
+    const mArr = new Float64Array(N);
+    const sArr = new Float64Array(N);
+    if (human.chosenMove !== -1) mArr[human.chosenMove] = 1;
+    if (human.chosenSnare !== -1) sArr[human.chosenSnare] = 1;
+    drawMiniLattice(ui.miniM[0], mArr, 0, false);
+    drawMiniLattice(ui.miniS[0], sArr, 0, true);
+    ui.ent[0].textContent = `×${visualStreak[0]}`;
+    const rate = human.snareAttempts > 0 ? human.snareHits / human.snareAttempts : 0;
+    ui.conf[0].textContent = `${Math.round(rate * 100)}%`;
+    updateDepthDots(0, 3);
+  }
+
+  function startNewCycle() {
+    cycleT = 0;
+    cyclePhaseApplied = { launched: false, resolved: false, harvested: false };
+    pendingOutcome = null;
+
+    if (isHumanMode()) {
+      // Pre-compute AI opponent's decision secretly; keep right mini-maps veiled until human locks in!
+      currentDecisions[0] = null;
+      currentDecisions[1] = computeAIDecision(state, 1, models[1]);
+      human.legalMoves = getLegalMoves(state.owner, 0);
+      human.legalSnares = getLegalMoves(state.owner, 1);
+      human.chosenMove = -1;
+      human.chosenSnare = -1;
+      human.phase = 'move';
+
+      renderHumanTelemetry();
+      drawVeiledMiniLattice(ui.miniM[1], 1);
+      drawVeiledMiniLattice(ui.miniS[1], 1);
+      ui.ent[1].textContent = '···';
+      ui.conf[1].textContent = '···';
+      updateDepthDots(1, currentDecisions[1].depth);
+      ui.phaseSegs.forEach((el, idx) => el.classList.toggle('active', idx === 0));
+      updatePromptUI();
+
+      if (human.legalMoves.length === 0) {
+        commitHumanTurn(-1, -1);
+      }
+      return;
+    }
+
+    human.phase = 'idle';
+    currentDecisions[0] = computeAIDecision(state, 0, models[0]);
+    currentDecisions[1] = computeAIDecision(state, 1, models[1]);
+
+    for (let p = 0; p < 2; p++) {
+      renderAITelemetry(p, currentDecisions[p]);
+    }
+    updatePromptUI();
+  }
+
+  function commitHumanTurn(moveId, snareId) {
+    human.chosenMove = moveId;
+    human.chosenSnare = snareId;
+    human.phase = 'animating';
+    if (snareId !== -1) human.snareAttempts++;
+
+    const mProbs = new Float64Array(N);
+    const sProbs = new Float64Array(N);
+    if (moveId !== -1) mProbs[moveId] = 1;
+    if (snareId !== -1) sProbs[snareId] = 1;
+    currentDecisions[0] = { move: moveId, snare: snareId, moveProbs: mProbs, snareProbs: sProbs, entropy: 0, confidence: 0, depth: 3 };
+
+    // Reveal AI's secret deliberation now that both players have committed!
+    renderHumanTelemetry();
+    renderAITelemetry(1, currentDecisions[1]);
+
+    // Jump straight into PROJECT phase for snappy response
+    cycleT = CYCLE_DURATION * 0.255;
+    paused = false;
+    syncPlayPauseUI();
+    updatePromptUI();
+  }
+
+  function resetMatch(incrementRound = false) {
+    if (incrementRound) roundNumber++;
+    state = createMatchState();
+    visualOwner = new Int8Array(state.owner);
+    visualScore = [0, 0];
+    visualStreakNodes = [[...state.streakNodes[0]], [...state.streakNodes[1]]];
+    visualHead = [...state.head];
+    visualDir = [...state.dir];
+    visualStreak = [...state.streak];
+
+    particles = [];
+    rings = [];
+    flyingOrbs = [];
+    floatPings = [];
+    triFlash.fill(0);
+    nodePulse.fill(0);
+    entropyHist = [[], []];
+    tapeLogs = [[], []];
+    ui.tape[0].innerHTML = '';
+    ui.tape[1].innerHTML = '';
+    ui.endOverlay.classList.remove('show', 'manual');
+    matchEndTimer = 0;
+    human.snareAttempts = 0;
+    human.snareHits = 0;
+    human.hoverNode = -1;
+
+    updateHUD();
+    startNewCycle();
+  }
+
+  function applyResolvePhase() {
+    const d0 = currentDecisions[0];
+    const d1 = currentDecisions[1];
+    pendingOutcome = resolveTurn(state, d0.move, d0.snare, d1.move, d1.snare);
+    updateAIMemory(state, pendingOutcome);
+
+    // Update board visual ownership & streak state
+    visualOwner = new Int8Array(state.owner);
+    visualStreakNodes = [[...state.streakNodes[0]], [...state.streakNodes[1]]];
+    visualHead = [...state.head];
+    visualDir = [...state.dir];
+    visualStreak = [...state.streak];
+
+    const out = pendingOutcome;
+    if (isHumanMode() && out.hit[0]) {
+      human.snareHits++;
+    }
+    if (isHumanMode()) {
+      renderHumanTelemetry();
+    }
+
+    if (out.mutualSnare) {
+      sound.playClash();
+      for (let p = 0; p < 2; p++) {
+        if (out.moves[p] !== -1) {
+          const pos = nodePos(out.moves[p]);
+          spawnBurst(pos.x, pos.y, '#f8fafc', 22, 160);
+          spawnRing(pos.x, pos.y, '#f8fafc', 6, 56, 0.55, 2.5);
+        }
+      }
+    } else if (out.clash) {
+      sound.playClash();
+      const pos = nodePos(out.moves[0]);
+      spawnBurst(pos.x, pos.y, '#f8fafc', 26, 175);
+      spawnRing(pos.x, pos.y, '#f8fafc', 6, 62, 0.55, 2.8);
+      nodePulse[out.moves[0]] = 1.0;
+    } else {
+      // Snare hits
+      for (let p = 0; p < 2; p++) {
+        if (out.hit[p]) {
+          const pos = nodePos(out.moves[1 - p]);
+          sound.playSnareHit(p);
+          spawnBurst(pos.x, pos.y, COLOR[p].main, 26, 180);
+          spawnBurst(pos.x, pos.y, COLOR[1 - p].main, 12, 120);
+          spawnRing(pos.x, pos.y, COLOR[p].main, 34, 6, 0.36, 3.0);
+          spawnRing(pos.x, pos.y, '#ffffff', 8, 66, 0.55, 2.2);
+          nodePulse[out.moves[1 - p]] = 1.0;
+          spawnPing(pos.x, pos.y - 18, '⌖ +2', COLOR[p].main, 1.15);
+          for (let k = 0; k < out.snareOrbs[p]; k++) {
+            spawnOrb(pos.x, pos.y, p, k * 0.08);
+          }
+        }
+      }
+      // Clean captures & momentum streaks
+      for (let p = 0; p < 2; p++) {
+        if (!out.hit[1 - p] && out.moves[p] !== -1) {
+          const pos = nodePos(out.moves[p]);
+          sound.playCapture(p, out.moves[p]);
+          spawnBurst(pos.x, pos.y, COLOR[p].main, 12, 95);
+          spawnRing(pos.x, pos.y, COLOR[p].main, 8, 38, 0.42, 1.8);
+          nodePulse[out.moves[p]] = 1.0;
+
+          if (out.streakOrbs[p] > 0) {
+            sound.playStreak(out.newStreakLen[p]);
+            spawnRing(pos.x, pos.y, '#ffffff', 10, 54, 0.5, 2.4);
+            spawnPing(pos.x, pos.y - 20, `×${out.newStreakLen[p]}  +${out.streakOrbs[p]}`, '#ffffff', 1.1);
+            for (let k = 0; k < out.streakOrbs[p]; k++) {
+              spawnOrb(pos.x, pos.y, p, 0.05 + k * 0.09);
+            }
+          }
+        }
+      }
+    }
+
+    // Flash newly formed triangles
+    for (let p = 0; p < 2; p++) {
+      for (const tid of out.newTris[p]) {
+        triFlash[tid] = 1.0;
+      }
+    }
+
+    pushTapeLog(0, out);
+    pushTapeLog(1, out);
+    updateHUD();
+  }
+
+  function applyHarvestPhase() {
+    if (!pendingOutcome) return;
+    const out = pendingOutcome;
+    if (isHumanMode() && out.hit[0]) {
+      human.snareHits++;
+    }
+    if (isHumanMode()) {
+      renderHumanTelemetry();
+    }
+    const c0 = out.harvestTris[0].length;
+    const c1 = out.harvestTris[1].length;
+    if (c0 + c1 > 0) {
+      sound.playHarvest(c0, c1);
+      for (let p = 0; p < 2; p++) {
+        out.harvestTris[p].forEach((tid, idx) => {
+          const tri = triangles[tid];
+          const x = CX + tri.cx * SCALE;
+          const y = CY + tri.cy * SCALE;
+          triFlash[tid] = Math.max(triFlash[tid], 0.85);
+          spawnRing(x, y, COLOR[p].main, 3, 22, 0.36, 1.4);
+          spawnPing(x, y - 6, '+1', COLOR[p].main, 0.86);
+          spawnOrb(x, y, p, idx * 0.06);
+        });
+      }
+    }
+    // Sync visual score at end of harvest (orbs also increment as they arrive)
+    if (c0 === 0 && c1 === 0) {
+      visualScore[0] = state.score[0];
+      visualScore[1] = state.score[1];
+      updateHUD();
+    }
+  }
+
+  function finishMatch() {
+    visualScore[0] = state.score[0];
+    visualScore[1] = state.score[1];
+    if (state.winner === 0) seriesWins[0]++;
+    else if (state.winner === 1) seriesWins[1]++;
+    updateHUD();
+    sound.playWin(state.winner);
+
+    ui.endSigil.className = 'end-sigil ' + (state.winner === 0 ? 'p0' : state.winner === 1 ? 'p1' : 'draw');
+    ui.endSigil.textContent = state.winner === 0 ? '◇' : state.winner === 1 ? '○' : '◈';
+    ui.endScore.textContent = `${String(state.score[0]).padStart(2, '0')} — ${String(state.score[1]).padStart(2, '0')}`;
+    ui.endOverlay.classList.toggle('manual', isHumanMode());
+    ui.endOverlay.classList.add('show');
+    matchEndTimer = 0.001;
+    human.phase = 'idle';
+    updatePromptUI();
+  }
+
+  /* =========================================================================
+   * 9. MAIN CANVAS RENDERER (60 FPS)
+   * ========================================================================= */
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  function drawBoard(nowSec) {
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle ambient bias glow based on score lead
+    const lead = (visualScore[0] - visualScore[1]) / TARGET_SCORE;
+    const ambGrad = ctx.createRadialGradient(
+      CX - lead * W * 0.14, CY, SCALE * 0.2,
+      CX, CY, Math.max(W, H) * 0.62
+    );
+    if (lead > 0.03) {
+      ambGrad.addColorStop(0, `rgba(56, 242, 255, ${Math.min(0.11, Math.abs(lead) * 0.18)})`);
+    } else if (lead < -0.03) {
+      ambGrad.addColorStop(0, `rgba(255, 176, 32, ${Math.min(0.11, Math.abs(lead) * 0.18)})`);
+    } else {
+      ambGrad.addColorStop(0, 'rgba(148, 163, 184, 0.04)');
+    }
+    ambGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ambGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle outer optical reticle rings
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.065)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(CX, CY, SCALE * 2.34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([3, 7]);
+    ctx.beginPath();
+    ctx.arc(CX, CY, SCALE * 2.48, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 1. Draw Lit Equilateral Triangles
+    const pulseWave = 0.5 + 0.5 * Math.sin(nowSec * 3.1);
+    for (const tri of triangles) {
+      const o0 = visualOwner[tri.verts[0]];
+      const owned = (o0 !== -1 && visualOwner[tri.verts[1]] === o0 && visualOwner[tri.verts[2]] === o0);
+      if (!owned) continue;
+
+      const p0 = nodePos(tri.verts[0]);
+      const p1 = nodePos(tri.verts[1]);
+      const p2 = nodePos(tri.verts[2]);
+      const flash = triFlash[tri.id];
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.closePath();
+
+      const alpha = 0.13 + pulseWave * 0.05 + flash * 0.28;
+      ctx.fillStyle = o0 === 0
+        ? `rgba(56, 242, 255, ${alpha})`
+        : `rgba(255, 176, 32, ${alpha})`;
+      ctx.fill();
+
+      ctx.strokeStyle = o0 === 0
+        ? `rgba(56, 242, 255, ${0.25 + flash * 0.65})`
+        : `rgba(255, 176, 32, ${0.25 + flash * 0.65})`;
+      ctx.lineWidth = 1.2 + flash * 1.6;
+      ctx.stroke();
+
+      // Centroid resonance core
+      const tcx = CX + tri.cx * SCALE;
+      const tcy = CY + tri.cy * SCALE;
+      const coreR = 2.6 + pulseWave * 1.1 + flash * 3.2;
+      ctx.fillStyle = COLOR[o0].main;
+      ctx.shadowColor = COLOR[o0].main;
+      ctx.shadowBlur = 8 + flash * 14;
+      ctx.beginPath();
+      if (o0 === 0) {
+        ctx.moveTo(tcx, tcy - coreR);
+        ctx.lineTo(tcx + coreR, tcy);
+        ctx.lineTo(tcx, tcy + coreR);
+        ctx.lineTo(tcx - coreR, tcy);
+        ctx.closePath();
+      } else {
+        ctx.arc(tcx, tcy, coreR * 0.88, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Draw Lattice Edges
+    for (const [u, v] of edges) {
+      const pu = nodePos(u);
+      const pv = nodePos(v);
+      const ou = visualOwner[u];
+      const ov = visualOwner[v];
+
+      ctx.beginPath();
+      ctx.moveTo(pu.x, pu.y);
+      ctx.lineTo(pv.x, pv.y);
+      if (ou !== -1 && ou === ov) {
+        ctx.strokeStyle = ou === 0 ? 'rgba(56, 242, 255, 0.42)' : 'rgba(255, 176, 32, 0.42)';
+        ctx.lineWidth = 1.9;
+      } else {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = 1.2;
+      }
+      ctx.stroke();
+    }
+
+    // 3. Draw Active Straight-Line Momentum Spines & Direction Chevrons
+    for (let p = 0; p < 2; p++) {
+      const chain = visualStreakNodes[p];
+      if (chain.length >= 2 && visualStreak[p] >= 1 && visualHead[p] !== null && visualOwner[visualHead[p]] === p) {
+        ctx.save();
+        const isSurging = visualStreak[p] >= 2;
+        ctx.strokeStyle = COLOR[p].main;
+        ctx.lineWidth = isSurging ? 3.2 : 1.7;
+        ctx.globalAlpha = isSurging ? 0.78 : 0.36;
+        ctx.shadowColor = COLOR[p].main;
+        ctx.shadowBlur = isSurging ? 14 : 6;
+        ctx.beginPath();
+        for (let i = 0; i < chain.length; i++) {
+          const pt = nodePos(chain[i]);
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+
+        // Subtle forward vector chevron hinting direction of momentum
+        const hPos = nodePos(visualHead[p]);
+        const d = visualDir[p];
+        if (d !== -1) {
+          const nxt = nodes[visualHead[p]].dirNeighbor[d];
+          if (nxt !== -1 && visualOwner[nxt] !== p) {
+            const nPos = nodePos(nxt);
+            const ang = Math.atan2(nPos.y - hPos.y, nPos.x - hPos.x);
+            const dist = SCALE * (0.29 + 0.04 * Math.sin(nowSec * 6));
+            const ax = hPos.x + Math.cos(ang) * dist;
+            const ay = hPos.y + Math.sin(ang) * dist;
+            ctx.translate(ax, ay);
+            ctx.rotate(ang);
+            ctx.globalAlpha = isSurging ? 0.85 : 0.45;
+            ctx.lineWidth = isSurging ? 2.2 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-5, -5);
+            ctx.lineTo(3, 0);
+            ctx.lineTo(-5, 5);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    // 3b. Draw Human Interactive Guides, Previews & Selection Markers
+    if (isHumanMode() && (human.phase === 'move' || human.phase === 'snare') && matchEndTimer === 0) {
+      const nodeRGuide = Math.max(10, SCALE * 0.185);
+      const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.0);
+
+      if (human.phase === 'move') {
+        // Preview triangles if hovering a legal move
+        if (human.hoverNode !== -1 && human.legalMoves.includes(human.hoverNode)) {
+          for (const tid of nodes[human.hoverNode].triangles) {
+            const verts = triangles[tid].verts;
+            const completes = verts.every(v => v === human.hoverNode || visualOwner[v] === 0);
+            if (completes) {
+              const p0 = nodePos(verts[0]), p1 = nodePos(verts[1]), p2 = nodePos(verts[2]);
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+              ctx.closePath();
+              ctx.fillStyle = 'rgba(56, 242, 255, 0.14)';
+              ctx.strokeStyle = 'rgba(56, 242, 255, 0.55)';
+              ctx.setLineDash([4, 4]);
+              ctx.lineWidth = 1.4;
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+          // Preview launch beam
+          const launch = pickLaunchSource(state, 0, human.hoverNode);
+          if (launch.src !== -1) {
+            const pA = nodePos(launch.src), pB = nodePos(human.hoverNode);
+            ctx.save();
+            ctx.strokeStyle = launch.continues ? '#ffffff' : COLOR[0].main;
+            ctx.globalAlpha = 0.65;
+            ctx.lineWidth = launch.continues ? 3.5 : 2.4;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y);
+            ctx.stroke();
+            ctx.restore();
+            if (launch.continues && state.streak[0] >= 1) {
+              ctx.save();
+              ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.shadowColor = COLOR[0].main;
+              ctx.shadowBlur = 8;
+              ctx.fillText(`×${state.streak[0] + 1} +${state.streak[0]}`, pB.x, pB.y - nodeRGuide - 12);
+              ctx.restore();
+            }
+          }
+        }
+
+        // Legal move candidate rings
+        for (const id of human.legalMoves) {
+          const pos = nodePos(id);
+          const isHov = id === human.hoverNode;
+          ctx.save();
+          ctx.strokeStyle = COLOR[0].main;
+          ctx.globalAlpha = isHov ? 0.98 : (0.34 + pulse * 0.24);
+          ctx.lineWidth = isHov ? 2.6 : 1.5;
+          if (isHov) { ctx.shadowColor = COLOR[0].main; ctx.shadowBlur = 14; }
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, nodeRGuide * (isHov ? 1.38 : 1.18 + pulse * 0.08), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (human.phase === 'snare') {
+        // Keep chosen Step 1 move visibly locked on board
+        if (human.chosenMove !== -1) {
+          const launch = pickLaunchSource(state, 0, human.chosenMove);
+          const pB = nodePos(human.chosenMove);
+          if (launch.src !== -1) {
+            const pA = nodePos(launch.src);
+            ctx.save();
+            ctx.strokeStyle = COLOR[0].main;
+            ctx.globalAlpha = 0.72;
+            ctx.lineWidth = 3.0;
+            ctx.shadowColor = COLOR[0].main;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.save();
+          ctx.strokeStyle = COLOR[0].main;
+          ctx.fillStyle = 'rgba(56, 242, 255, 0.22)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(pB.x, pB.y, nodeRGuide * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Legal snare candidate dashed rings (opponent's frontier)
+        for (const id of human.legalSnares) {
+          const pos = nodePos(id);
+          const isHov = id === human.hoverNode;
+          ctx.save();
+          ctx.translate(pos.x, pos.y);
+          ctx.rotate(nowSec * (isHov ? 2.2 : 0.7));
+          ctx.strokeStyle = isHov ? COLOR[0].main : COLOR[1].main;
+          ctx.globalAlpha = isHov ? 0.98 : (0.36 + pulse * 0.22);
+          ctx.lineWidth = isHov ? 2.4 : 1.4;
+          ctx.setLineDash([5, 4]);
+          if (isHov) { ctx.shadowColor = COLOR[0].main; ctx.shadowBlur = 14; }
+          const r = nodeRGuide * (isHov ? 1.55 : 1.32);
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (isHov) {
+            for (let k = 0; k < 4; k++) {
+              const a = (Math.PI / 2) * k;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4));
+              ctx.lineTo(Math.cos(a) * (r + 5), Math.sin(a) * (r + 5));
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // 4. Draw Projecting Beams & Snare Reticles (during PROJECT and early RESOLVE)
+    const pNorm = cycleT / CYCLE_DURATION;
+    if (pNorm >= 0.24 && pNorm < 0.74 && currentDecisions[0] && currentDecisions[1]) {
+      const projT = Math.min(1, Math.max(0, (pNorm - 0.26) / 0.26));
+      const fadeOut = pNorm > 0.52 ? Math.max(0, 1 - (pNorm - 0.52) / 0.20) : 1;
+
+      // Draw Snare Reticles (dashed rotating rings)
+      for (let p = 0; p < 2; p++) {
+        const snareId = currentDecisions[p].snare;
+        if (snareId === -1) continue;
+        const pos = nodePos(snareId);
+        const isHit = pendingOutcome && pendingOutcome.hit[p];
+        const lockT = easeOutCubic(Math.min(1, projT * 1.15));
+        const r = isHit && pNorm >= 0.52
+          ? 24 - Math.min(1, (pNorm - 0.52) / 0.12) * 10
+          : 34 - lockT * 10;
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate(nowSec * (p === 0 ? 1.8 : -1.8));
+        ctx.globalAlpha = (0.25 + lockT * 0.7) * fadeOut;
+        ctx.strokeStyle = COLOR[p].main;
+        ctx.lineWidth = isHit ? 2.6 : 1.9;
+        ctx.shadowColor = COLOR[p].main;
+        ctx.shadowBlur = isHit ? 16 : 8;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 4 subtle crosshair ticks on the reticle
+        for (let k = 0; k < 4; k++) {
+          const a = (Math.PI / 2) * k;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4));
+          ctx.lineTo(Math.cos(a) * (r + 4), Math.sin(a) * (r + 4));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Draw Solid Launching Beams
+      for (let p = 0; p < 2; p++) {
+        const targetId = currentDecisions[p].move;
+        if (targetId === -1) continue;
+        const launch = pendingOutcome
+          ? pendingOutcome.launches[p]
+          : pickLaunchSource(state, p, targetId);
+        if (launch.src === -1) continue;
+
+        const pA = nodePos(launch.src);
+        const pB = nodePos(targetId);
+        const wasSnared = pendingOutcome && pendingOutcome.hit[1 - p];
+        if (wasSnared && pNorm >= 0.54) continue; // shattered!
+
+        const prog = easeInOutQuad(projT);
+        const curX = pA.x + (pB.x - pA.x) * prog;
+        const curY = pA.y + (pB.y - pA.y) * prog;
+
+        ctx.save();
+        ctx.globalAlpha = fadeOut;
+        const grad = ctx.createLinearGradient(pA.x, pA.y, curX, curY);
+        grad.addColorStop(0, 'rgba(255,255,255,0.05)');
+        grad.addColorStop(0.7, COLOR[p].main);
+        grad.addColorStop(1, '#ffffff');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = launch.continues ? 4.2 : 3.0;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = COLOR[p].main;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(curX, curY);
+        ctx.stroke();
+
+        // Traveling beam head spark
+        if (pNorm < 0.54) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(curX, curY, launch.continues ? 4.8 : 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 5. Draw Nodes
+    const nodeR = Math.max(10, SCALE * 0.185);
+    for (let i = 0; i < N; i++) {
+      const pos = nodePos(i);
+      const o = visualOwner[i];
+      const pulse = nodePulse[i];
+
+      ctx.save();
+      if (o === -1) {
+        // Neutral recessed node
+        ctx.fillStyle = '#0e1628';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, nodeR * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const r = nodeR * (1 + pulse * 0.24);
+        ctx.shadowColor = COLOR[o].main;
+        ctx.shadowBlur = 14 + pulse * 18;
+
+        // Outer halo disk
+        ctx.fillStyle = COLOR[o].dark;
+        ctx.strokeStyle = COLOR[o].main;
+        ctx.lineWidth = 2.1 + pulse * 1.2;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner geometric sigil: Diamond for Cyan (0), Ring for Amber (1)
+        ctx.shadowBlur = 0;
+        if (o === 0) {
+          const dr = r * 0.52;
+          ctx.fillStyle = '#e0fcff';
+          ctx.beginPath();
+          ctx.moveTo(pos.x, pos.y - dr);
+          ctx.lineTo(pos.x + dr, pos.y);
+          ctx.lineTo(pos.x, pos.y + dr);
+          ctx.lineTo(pos.x - dr, pos.y);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = '#fff3d6';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, r * 0.44, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#fff3d6';
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, r * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 6. Draw Expanding Shock Rings
+    for (const rg of rings) {
+      const t = rg.life / rg.maxLife;
+      const r = rg.r0 + (rg.r1 - rg.r0) * easeOutCubic(t);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = rg.lw * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, Math.max(1, r), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Draw Particles
+    for (const pt of particles) {
+      const t = pt.life / pt.maxLife;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.fillStyle = pt.color;
+      ctx.shadowColor = pt.color;
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * (1 - t * 0.6), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 8. Draw Flying Energy Orbs (Bezier trajectory to top score bars)
+    for (const orb of flyingOrbs) {
+      if (orb.t < 0 || orb.done) continue;
+      const u = Math.min(1, orb.t / orb.dur);
+      const e = easeInOutQuad(u);
+      const inv = 1 - e;
+      const x = inv * inv * orb.x0 + 2 * inv * e * orb.cx + e * e * orb.x1;
+      const y = inv * inv * orb.y0 + 2 * inv * e * orb.cy + e * e * orb.y1;
+
+      // Trail point slightly behind
+      const e2 = Math.max(0, easeInOutQuad(Math.max(0, u - 0.12)));
+      const inv2 = 1 - e2;
+      const tx = inv2 * inv2 * orb.x0 + 2 * inv2 * e2 * orb.cx + e2 * e2 * orb.x1;
+      const ty = inv2 * inv2 * orb.y0 + 2 * inv2 * e2 * orb.cy + e2 * e2 * orb.y1;
+
+      ctx.save();
+      ctx.strokeStyle = orb.color;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = orb.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 9. Draw Floating Numeric Pings (+1, +2, x2)
+    for (const pg of floatPings) {
+      const t = pg.life / pg.maxLife;
+      const alpha = t < 0.15 ? t / 0.15 : Math.max(0, 1 - (t - 0.15) / 0.85);
+      const yOff = easeOutCubic(t) * 26;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `600 ${Math.round(13 * pg.scale)}px "JetBrains Mono", Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = pg.color;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = pg.color;
+      ctx.fillText(pg.text, pg.x, pg.y - yOff);
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================================
+   * 10. MAIN LOOP
+   * ========================================================================= */
+  let lastFrame = performance.now();
+
+  function tick(now) {
+    const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    // Decay flashes & animate particles regardless of speed (slow slightly if paused)
+    const fxDt = paused && !stepRequested ? rawDt * 0.25 : rawDt * Math.min(2.2, Math.max(0.7, speed));
+    for (let i = 0; i < triFlash.length; i++) triFlash[i] = Math.max(0, triFlash[i] - fxDt * 1.8);
+    for (let i = 0; i < nodePulse.length; i++) nodePulse[i] = Math.max(0, nodePulse[i] - fxDt * 2.4);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life += fxDt;
+      pt.x += pt.vx * fxDt;
+      pt.y += pt.vy * fxDt;
+      pt.vx *= Math.pow(0.08, fxDt);
+      pt.vy *= Math.pow(0.08, fxDt);
+      if (pt.life >= pt.maxLife) particles.splice(i, 1);
+    }
+
+    for (let i = rings.length - 1; i >= 0; i--) {
+      rings[i].life += fxDt;
+      if (rings[i].life >= rings[i].maxLife) rings.splice(i, 1);
+    }
+
+    for (let i = floatPings.length - 1; i >= 0; i--) {
+      floatPings[i].life += fxDt;
+      if (floatPings[i].life >= floatPings[i].maxLife) floatPings.splice(i, 1);
+    }
+
+    let orbArrived = false;
+    for (let i = flyingOrbs.length - 1; i >= 0; i--) {
+      const orb = flyingOrbs[i];
+      orb.t += fxDt;
+      if (orb.t >= orb.dur && !orb.done) {
+        orb.done = true;
+        visualScore[orb.p] = Math.min(state.score[orb.p], visualScore[orb.p] + 1);
+        orbArrived = true;
+        flyingOrbs.splice(i, 1);
+      }
+    }
+    if (orbArrived) updateHUD();
+
+    // Advance match timeline
+    if (!paused || stepRequested) {
+      const dt = rawDt * speed;
+      if (matchEndTimer > 0) {
+        if (!isHumanMode()) {
+          matchEndTimer += rawDt;
+          const pct = Math.min(100, (matchEndTimer / MATCH_END_PAUSE) * 100);
+          ui.endProgressBar.style.width = `${pct}%`;
+          if (matchEndTimer >= MATCH_END_PAUSE) {
+            stepRequested = false;
+            resetMatch(true);
+          }
+        }
+      } else if (!(isHumanMode() && (human.phase === 'move' || human.phase === 'snare'))) {
+        cycleT += dt;
+        const pNorm = cycleT / CYCLE_DURATION;
+        const activeSeg = pNorm < 0.26 ? 0 : pNorm < 0.52 ? 1 : pNorm < 0.78 ? 2 : 3;
+        ui.phaseSegs.forEach((el, idx) => el.classList.toggle('active', idx === activeSeg));
+
+        if (pNorm >= 0.26 && !cyclePhaseApplied.launched) {
+          cyclePhaseApplied.launched = true;
+          sound.playLaunch(0);
+          sound.playLaunch(1);
+        }
+        if (pNorm >= 0.52 && !cyclePhaseApplied.resolved) {
+          cyclePhaseApplied.resolved = true;
+          applyResolvePhase();
+        }
+        if (pNorm >= 0.78 && !cyclePhaseApplied.harvested) {
+          cyclePhaseApplied.harvested = true;
+          applyHarvestPhase();
+        }
+        if (cycleT >= CYCLE_DURATION) {
+          visualScore[0] = state.score[0];
+          visualScore[1] = state.score[1];
+          updateHUD();
+
+          if (state.winner !== -1) {
+            finishMatch();
+          } else {
+            startNewCycle();
+          }
+          if (stepRequested) {
+            stepRequested = false;
+            paused = true;
+            syncPlayPauseUI();
+          }
+        }
+      }
+    }
+
+    drawBoard(now / 1000);
+    requestAnimationFrame(tick);
+  }
+
+  /* =========================================================================
+   * 11. OBSERVER & HUMAN INTERACTION CONTROLS
+   * ========================================================================= */
+  const btnPlayPause = document.getElementById('btnPlayPause');
+  const btnStep = document.getElementById('btnStep');
+  const btnReset = document.getElementById('btnReset');
+  const btnSound = document.getElementById('btnSound');
+  const btnTele = document.getElementById('btnTele');
+  const speedBtns = document.querySelectorAll('.speed-btn');
+
+  function hitTestNode(clientX, clientY) {
+    const rect = boardCanvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    let best = -1;
+    let bestDist = SCALE * 0.44;
+    for (let i = 0; i < N; i++) {
+      const p = nodePos(i);
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  function undoHumanMove() {
+    if (isHumanMode() && human.phase === 'snare') {
+      human.chosenMove = -1;
+      human.phase = 'move';
+      renderHumanTelemetry();
+      updatePromptUI();
+    }
+  }
+
+  boardCanvas.addEventListener('pointermove', (e) => {
+    if (!isHumanMode() || (human.phase !== 'move' && human.phase !== 'snare') || matchEndTimer > 0) {
+      human.hoverNode = -1;
+      boardCanvas.style.cursor = 'default';
+      return;
+    }
+    const id = hitTestNode(e.clientX, e.clientY);
+    const validList = human.phase === 'move' ? human.legalMoves : human.legalSnares;
+    if (id !== -1 && validList.includes(id)) {
+      human.hoverNode = id;
+      boardCanvas.style.cursor = 'pointer';
+    } else {
+      human.hoverNode = -1;
+      boardCanvas.style.cursor = 'default';
+    }
+  });
+
+  boardCanvas.addEventListener('pointerleave', () => {
+    human.hoverNode = -1;
+    boardCanvas.style.cursor = 'default';
+  });
+
+  boardCanvas.addEventListener('click', (e) => {
+    if (!isHumanMode() || matchEndTimer > 0) return;
+    if (human.phase !== 'move' && human.phase !== 'snare') return;
+    const id = hitTestNode(e.clientX, e.clientY);
+    if (id === -1) return;
+
+    if (human.phase === 'move') {
+      if (!human.legalMoves.includes(id)) return;
+      sound.playSelect(0);
+      human.chosenMove = id;
+      renderHumanTelemetry();
+      if (human.legalSnares.length === 0) {
+        commitHumanTurn(id, -1);
+      } else {
+        human.phase = 'snare';
+        human.hoverNode = -1;
+        updatePromptUI();
+      }
+    } else if (human.phase === 'snare') {
+      if (!human.legalSnares.includes(id)) return;
+      sound.playSelect(1);
+      human.hoverNode = -1;
+      boardCanvas.style.cursor = 'default';
+      commitHumanTurn(human.chosenMove, id);
+    }
+  });
+
+  boardCanvas.addEventListener('contextmenu', (e) => {
+    if (isHumanMode() && human.phase === 'snare') {
+      e.preventDefault();
+      undoHumanMove();
+    }
+  });
+
+  ui.btnUndo.addEventListener('click', undoHumanMove);
+
+  ui.btnRematch.addEventListener('click', () => {
+    resetMatch(true);
+  });
+
+  function setHumanMode(enable) {
+    if (enable) {
+      if (models[0] !== 'YOU') lastAI0 = models[0];
+      models[0] = 'YOU';
+    } else {
+      models[0] = lastAI0 || 'M-04';
+    }
+    seriesWins = [0, 0];
+    roundNumber = 1;
+    paused = false;
+    stepRequested = false;
+    syncPlayPauseUI();
+    resetMatch(false);
+  }
+
+  ui.btnMode.addEventListener('click', () => {
+    setHumanMode(!isHumanMode());
+  });
+
+  function syncPlayPauseUI() {
+    btnPlayPause.textContent = paused ? '▶' : '⏸';
+    ui.recDot.classList.toggle('paused', paused);
+  }
+
+  btnPlayPause.addEventListener('click', () => {
+    paused = !paused;
+    stepRequested = false;
+    syncPlayPauseUI();
+  });
+
+  btnStep.addEventListener('click', () => {
+    if (isHumanMode()) return;
+    if (matchEndTimer > 0) {
+      resetMatch(true);
+      paused = true;
+      syncPlayPauseUI();
+      return;
+    }
+    paused = true;
+    stepRequested = true;
+    syncPlayPauseUI();
+  });
+
+  speedBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      speed = parseFloat(btn.dataset.speed);
+      speedBtns.forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  btnReset.addEventListener('click', () => {
+    resetMatch(false);
+  });
+
+  btnSound.addEventListener('click', () => {
+    const on = sound.toggle();
+    btnSound.textContent = on ? '🔊' : '🔇';
+    btnSound.classList.toggle('active', on);
+  });
+
+  btnTele.addEventListener('click', () => {
+    const compact = ui.stage.classList.toggle('compact-telemetry');
+    btnTele.classList.toggle('active', !compact);
+    requestAnimationFrame(resizeCanvas);
+  });
+
+  ui.modelBtn[0].addEventListener('click', () => {
+    const wasHuman = isHumanMode();
+    const idx = (P0_MODES.indexOf(models[0]) + 1) % P0_MODES.length;
+    models[0] = P0_MODES[idx];
+    if (models[0] !== 'YOU') lastAI0 = models[0];
+    if (wasHuman !== isHumanMode()) {
+      seriesWins = [0, 0];
+      roundNumber = 1;
+      paused = false;
+      syncPlayPauseUI();
+      resetMatch(false);
+    } else {
+      updateHUD();
+    }
+  });
+
+  ui.modelBtn[1].addEventListener('click', () => {
+    const idx = (AI_MODELS.indexOf(models[1]) + 1) % AI_MODELS.length;
+    models[1] = AI_MODELS[idx];
+    if (isHumanMode() && human.phase === 'move') {
+      currentDecisions[1] = computeAIDecision(state, 1, models[1]);
+      updateDepthDots(1, currentDecisions[1].depth);
+    }
+    updateHUD();
+  });
+
+  // Keyboard shortcuts: Space pause/rematch, ArrowRight step, Escape undo Step 1
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape') {
+      undoHumanMove();
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      if (isHumanMode() && matchEndTimer > 0) {
+        resetMatch(true);
+      } else if (!isHumanMode()) {
+        btnPlayPause.click();
+      }
+    } else if (e.code === 'ArrowRight' && !isHumanMode()) {
+      e.preventDefault();
+      btnStep.click();
+    }
+  });
+
+  // Boot!
+  resetMatch(false);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
